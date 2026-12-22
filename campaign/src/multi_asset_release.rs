@@ -1,11 +1,11 @@
-use crate::event;
+use crate::events;
 use crate::storage::{
     acquire_lock, get_campaign, get_milestone, release_lock, set_milestone,
     storage_get_asset_raised, storage_get_total_raised, storage_increment_release_count,
     storage_set_asset_raised, storage_set_total_raised,
 };
 use crate::types::{Error, MilestoneStatus};
-use soroban_sdk::{panic_with_error, symbol_short, token, Address, Env};
+use soroban_sdk::{panic_with_error, token, Address, Env};
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -121,10 +121,7 @@ pub fn release_milestone_multi_asset(env: &Env, milestone_index: u32, recipient:
             Some(addr) => addr.clone(),
             None => {
                 // Native asset or asset without issuer — skip gracefully
-                env.events().publish(
-                    (symbol_short!("ms_skip"), symbol_short!("no_issuer")),
-                    (milestone_index, asset.asset_code.clone()),
-                );
+                events::milestone_skipped_no_issuer(env, milestone_index, asset.asset_code.clone());
                 continue;
             }
         };
@@ -166,7 +163,7 @@ pub fn release_milestone_multi_asset(env: &Env, milestone_index: u32, recipient:
         );
 
         // Emit per-asset milestone_released event
-        event::milestone_released(
+        events::milestone_released(
             env,
             milestone_index,
             clamped_release,

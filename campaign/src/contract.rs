@@ -3,7 +3,7 @@
 //! These are wired into the contract impl in `lib.rs` as methods on
 //! `CampaignContract`.
 
-use crate::event;
+use crate::events;
 use crate::storage::{get_campaign, is_frozen, set_campaign};
 use crate::types::{CampaignStatus, Error};
 use crate::validation::validate_campaign_transition;
@@ -38,7 +38,7 @@ pub fn end_campaign(env: &Env) {
     campaign.concluded_at_ledger = Some(env.ledger().sequence());
     set_campaign(env, &campaign);
 
-    event::campaign_ended(env);
+    events::campaign_ended(env);
 }
 
 /// Issue #214 – Cancel the campaign.
@@ -69,7 +69,7 @@ pub fn cancel_campaign(env: &Env) {
     campaign.concluded_at_ledger = Some(env.ledger().sequence());
     set_campaign(env, &campaign);
 
-    event::campaign_cancelled(env, &campaign.creator);
+    events::campaign_cancelled(env, &campaign.creator);
 }
 
 /// Issue #215 – Extend the campaign deadline.
@@ -113,7 +113,7 @@ pub fn extend_deadline(env: &Env, new_end_time: u64) {
     campaign.end_time = new_end_time;
     set_campaign(env, &campaign);
 
-    event::deadline_extended(env, &campaign.creator, old_deadline, new_end_time);
+    events::deadline_extended(env, &campaign.creator, old_deadline, new_end_time);
 }
 
 /// Issue #235 — Get campaign status with computed fields.

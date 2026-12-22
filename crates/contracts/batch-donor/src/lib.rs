@@ -39,10 +39,6 @@
 //! § "Deprecation timeline".
 
 #![no_std]
-// Symmetric with the campaign crate: `env.panic_with_error` and a few other
-// host apis are marked deprecated in soroban-sdk 26.x; suppressing the
-// warning here keeps CI clean without changing emitted event topics.
-#![allow(deprecated)]
 
 mod batch;
 mod types;

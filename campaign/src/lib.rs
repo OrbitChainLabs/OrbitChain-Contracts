@@ -4,7 +4,7 @@
 //! contract implementation is split across feature modules:
 //!
 //! - `contract` — lifecycle management (end, cancel, extend deadline, status)
-//! - `event` — typed event emission helpers
+//! - `events` — typed event declarations and emission helpers
 //! - `get_all_milestones` — enriched milestone enumeration
 //! - `get_milestone` — single milestone view
 //! - `multi_asset_release` — proportional multi-asset milestone release
@@ -19,16 +19,11 @@
 //! be used for new campaign development.
 
 #![no_std]
-// `Events::publish` and a few call sites on `Ledger` are marked deprecated in
-// soroban-sdk 26.x in favour of `#[contractevent]` and the new ledger APIs.
-// Migrating every call site here is tracked as a follow-up issue; suppressing
-// the warning keeps CI clean without changing the published event topics.
-#![allow(deprecated)]
 
 pub mod asset_auth;
 pub mod backend;
 pub mod contract;
-pub mod event;
+pub mod events;
 pub mod get_all_milestones;
 pub mod get_milestone;
 pub mod multi_asset_release;
@@ -51,9 +46,8 @@ use storage::{
 };
 
 use types::{
-    AssetInfo, CampaignData, CampaignInitializedEvent, CampaignReport, CampaignStatus,
-    CampaignStatusResponse, DashboardMetrics, DonorRecord, Error, MilestoneData, PlatformSummary,
-    StellarAsset,
+    AssetInfo, CampaignData, CampaignReport, CampaignStatus, CampaignStatusResponse,
+    DashboardMetrics, DonorRecord, Error, MilestoneData, PlatformSummary, StellarAsset,
 };
 
 use reports::{
@@ -161,16 +155,14 @@ impl CampaignContract {
             set_milestone(&env, index as u32, &milestone);
         }
 
-        env.events().publish(
-            ("campaign", "initialized"),
-            CampaignInitializedEvent {
-                creator,
-                goal_amount,
-                end_time,
-                asset_count: accepted_assets.len(),
-                milestone_count,
-                created_at_ledger: env.ledger().sequence(),
-            },
+        events::campaign_initialized(
+            &env,
+            &creator,
+            goal_amount,
+            end_time,
+            accepted_assets.len(),
+            milestone_count,
+            env.ledger().sequence(),
         );
 
         refresh_report_cache(&env);
@@ -233,10 +225,7 @@ impl CampaignContract {
             && campaign.status == CampaignStatus::Active
         {
             campaign.status = CampaignStatus::GoalReached;
-            env.events().publish(
-                ("campaign", "campaign_goal_reached"),
-                campaign.raised_amount,
-            );
+            events::campaign_goal_reached(&env, campaign.raised_amount);
         }
 
         set_campaign(&env, &campaign);
@@ -279,12 +268,12 @@ impl CampaignContract {
         // Issue #118 – batched: one storage read + at most one write for the
         // whole burst, instead of a read/write pair per milestone.
         for (index, target_amount) in unlock_milestones_batch(&env, campaign.raised_amount).iter() {
-            event::milestone_unlocked(&env, index, target_amount, campaign.raised_amount);
+            events::milestone_unlocked(&env, index, target_amount, campaign.raised_amount);
         }
 
         // Emit donation_received event
         let asset_code = resolve_asset_code(&env, &asset, &campaign);
-        event::donation_received(
+        events::donation_received(
             &env,
             &donor,
             amount,
@@ -541,19 +530,13 @@ impl CampaignContract {
                             );
 
                             // Emit event for this asset's refund
-                            env.events().publish(
-                                ("campaign", "asset_refund"),
-                                (donor.clone(), asset_address, refund_amount),
-                            );
+                            events::asset_refund(&env, &donor, &asset_address, refund_amount);
                         }
                     }
                 }
 
                 // Emit overall refund claimed event
-                env.events().publish(
-                    ("campaign", "refund_claimed"),
-                    (&donor, donor_record.total_donated),
-                );
+                events::refund_claimed(&env, &donor, donor_record.total_donated);
 
                 refresh_report_cache(&env);
 
@@ -666,7 +649,7 @@ impl CampaignContract {
             .update_current_contract_wasm(new_wasm_hash.clone());
 
         let timestamp = env.ledger().timestamp();
-        event::contract_upgraded(&env, &campaign.creator, new_wasm_hash, timestamp);
+        events::contract_upgraded(&env, &campaign.creator, new_wasm_hash, timestamp);
     }
 
     /// Issue #246 – Freeze the contract, blocking all mutating operations.
@@ -686,7 +669,7 @@ impl CampaignContract {
         set_frozen(&env, true);
 
         let timestamp = env.ledger().timestamp();
-        event::contract_frozen(&env, &campaign.creator, timestamp);
+        events::contract_frozen(&env, &campaign.creator, timestamp);
     }
 
     /// Issue #120 – Public TTL maintenance entrypoint.
@@ -722,7 +705,7 @@ impl CampaignContract {
         set_frozen(&env, false);
 
         let timestamp = env.ledger().timestamp();
-        event::contract_unfrozen(&env, &campaign.creator, timestamp);
+        events::contract_unfrozen(&env, &campaign.creator, timestamp);
     }
 
     /// Issue #175 – assert the current invoker is the campaign creator.
@@ -755,7 +738,7 @@ impl CampaignContract {
         block_asset(&env, &asset);
 
         let timestamp = env.ledger().timestamp();
-        event::asset_blocked(&env, &campaign.creator, &asset, timestamp);
+        events::asset_blocked(&env, &campaign.creator, &asset, timestamp);
     }
 
     /// Issue #90 – Unblock an asset, re-enabling donations in that token.
@@ -774,7 +757,7 @@ impl CampaignContract {
         unblock_asset(&env, &asset);
 
         let timestamp = env.ledger().timestamp();
-        event::asset_unblocked(&env, &campaign.creator, &asset, timestamp);
+        events::asset_unblocked(&env, &campaign.creator, &asset, timestamp);
     }
 
     /// Issue #90 – Check whether a specific asset is blocked.
