@@ -1,16 +1,27 @@
 # Contract Event Schemas
 
-All events are emitted via `env.events().publish(topics, data)` and are filterable through Stellar Horizon's event streaming API.
+All campaign events are declared with the Soroban `#[contractevent]` macro and
+published through the typed helpers in `campaign/src/events.rs`. The macro
+generates the topic schema and payload layout from each event struct; fixed
+prefix topics are appended before any `#[topic]` fields, and the payload is
+serialized according to the event's declared `data_format`.
+
+- `vec` — payload fields are serialized in declaration order as a `Vec`.
+- `single-value` — the single payload field is serialized directly (`VOID` for
+  events with no payload fields).
+
+All events are filterable through Stellar Horizon's event streaming API.
 
 ---
 
 ## `campaign_initialized`
 
-Emitted once when the campaign contract is successfully initialized.
+Emitted once when the campaign contract is successfully initialized by
+`initialize`.
 
 **Topics:** `["campaign", "initialized"]`
 
-**Data:**
+**Data (`vec`):**
 
 | Field | Type | Description |
 |---|---|---|
@@ -19,6 +30,7 @@ Emitted once when the campaign contract is successfully initialized.
 | `end_time` | `u64` | UNIX timestamp after which donations are rejected |
 | `asset_count` | `u32` | Number of accepted assets |
 | `milestone_count` | `u32` | Number of milestones registered |
+| `created_at_ledger` | `u32` | Ledger sequence number of initialization |
 
 ---
 
@@ -28,7 +40,7 @@ Emitted after every successful donation, once storage has been updated.
 
 **Topics:** `["donation_received", contract_address]`
 
-**Data:**
+**Data (`vec`):**
 
 | Field | Type | Description |
 |---|---|---|
@@ -46,7 +58,7 @@ Emitted once per milestone when its target is first reached. Not re-emitted if t
 
 **Topics:** `["milestone_unlocked", contract_address]`
 
-**Data:**
+**Data (`vec`):**
 
 | Field | Type | Description |
 |---|---|---|
@@ -64,7 +76,7 @@ is emitted per asset.
 
 **Topics:** `["milestone_released", contract_address]`
 
-**Data:**
+**Data (`vec`):**
 
 | Field | Type | Description |
 |---|---|---|
@@ -76,13 +88,29 @@ is emitted per asset.
 
 ---
 
+## `ms_skip` / `no_issuer`
+
+Emitted when a multi-asset milestone release skips an accepted asset that has no
+issuer contract address.
+
+**Topics:** `["ms_skip", "no_issuer"]`
+
+**Data (`vec`):**
+
+| Field | Type | Description |
+|---|---|---|
+| `milestone_index` | `u32` | Zero-based milestone index being released |
+| `asset_code` | `String` | Asset code that was skipped |
+
+---
+
 ## `campaign_ended`
 
 Emitted when the campaign transitions to the `Ended` state (deadline passed or concluded normally).
 
 **Topics:** `["campaign", "campaign_ended"]`
 
-**Data:** `()` (no additional data)
+**Data (`single-value`):** `()` (no additional data / `VOID`)
 
 ---
 
@@ -92,7 +120,7 @@ Emitted when the campaign creator cancels the campaign.
 
 **Topics:** `["campaign", "campaign_cancelled"]`
 
-**Data:**
+**Data (`single-value`):**
 
 | Field | Type | Description |
 |---|---|---|
@@ -106,7 +134,7 @@ Emitted when a donor successfully claims a refund.
 
 **Topics:** `["campaign", "refund_claimed"]`
 
-**Data:**
+**Data (`vec`):**
 
 | Field | Type | Description |
 |---|---|---|
@@ -121,9 +149,9 @@ Emitted once per asset when a donor's pro-rata refund is transferred for that as
 Multiple events may be emitted within a single `claim_refund` call when the donor
 contributed more than one asset type.
 
-**Topics:** `("campaign", "asset_refund")`
+**Topics:** `["campaign", "asset_refund"]`
 
-**Data:**
+**Data (`vec`):**
 
 | Field | Type | Description |
 |---|---|---|
@@ -139,7 +167,7 @@ Emitted when the campaign's raised amount reaches or exceeds the goal.
 
 **Topics:** `["campaign", "campaign_goal_reached"]`
 
-**Data:** `i128` — cumulative raised amount at the time the goal was reached.
+**Data (`single-value`):** `i128` — cumulative raised amount at the time the goal was reached.
 
 ---
 
@@ -149,7 +177,7 @@ Emitted when the campaign creator extends the campaign deadline.
 
 **Topics:** `["campaign", "deadline_extended"]`
 
-**Data:**
+**Data (`vec`):**
 
 | Field | Type | Description |
 |---|---|---|
@@ -163,9 +191,9 @@ Emitted when the campaign creator extends the campaign deadline.
 
 Emitted when the contract WASM hash is upgraded by the admin.
 
-**Topics:** `("campaign", "contract_upgraded")`
+**Topics:** `["campaign", "contract_upgraded"]`
 
-**Data:**
+**Data (`vec`):**
 
 | Field | Type | Description |
 |---|---|---|
@@ -179,9 +207,9 @@ Emitted when the contract WASM hash is upgraded by the admin.
 
 Emitted when the contract is frozen by the admin, blocking all mutating operations.
 
-**Topics:** `("campaign", "contract_frozen")`
+**Topics:** `["campaign", "contract_frozen"]`
 
-**Data:**
+**Data (`vec`):**
 
 | Field | Type | Description |
 |---|---|---|
@@ -194,9 +222,9 @@ Emitted when the contract is frozen by the admin, blocking all mutating operatio
 
 Emitted when the contract is unfrozen by the admin, re-enabling mutating operations.
 
-**Topics:** `("campaign", "contract_unfrozen")`
+**Topics:** `["campaign", "contract_unfrozen"]`
 
-**Data:**
+**Data (`vec`):**
 
 | Field | Type | Description |
 |---|---|---|
@@ -205,9 +233,60 @@ Emitted when the contract is unfrozen by the admin, re-enabling mutating operati
 
 ---
 
+## `asset_blocked`
+
+Emitted when the admin blocks donations for a specific asset.
+
+**Topics:** `["campaign", "asset_blocked"]`
+
+**Data (`vec`):**
+
+| Field | Type | Description |
+|---|---|---|
+| `admin` | `Address` | Admin (creator) address |
+| `asset` | `Address` | Token contract address that was blocked |
+| `timestamp` | `u64` | Ledger timestamp of the block |
+
+---
+
+## `asset_unblocked`
+
+Emitted when the admin re-enables donations for a specific asset.
+
+**Topics:** `["campaign", "asset_unblocked"]`
+
+**Data (`vec`):**
+
+| Field | Type | Description |
+|---|---|---|
+| `admin` | `Address` | Admin (creator) address |
+| `asset` | `Address` | Token contract address that was unblocked |
+| `timestamp` | `u64` | Ledger timestamp of the unblock |
+
+---
+
+## Legacy core contract events (`crates/contracts/core`)
+
+The legacy reference contract also declares its events with `#[contractevent]`
+in `crates/contracts/core/src/events.rs`:
+
+| Event | Topics | Data (`data_format`) |
+|---|---|---|
+| `CampaignCreated` | `["CampaignCreated", creator]` | `count: u64` (`single-value`) |
+| `DonationReceived` | `["DonationReceived", donor, campaign_id]` | `[amount: i128, asset: Symbol, memo: String]` (`vec`) |
+| `WithdrawalRequested` | `["WithdrawalRequested", creator, campaign_id]` | `[recipient: Address, amount: i128]` (`vec`) |
+| `WithdrawalApproved` | `["WithdrawalApproved", admin, campaign_id]` | `amount: i128` (`single-value`) |
+| `TransactionSubmitted` | `["TransactionSubmitted", admin, campaign_id]` | `amount: i128` (`single-value`) |
+
+---
+
 ## Naming Convention
 
-- Event names use `snake_case`.
-- Topics are a tuple of `(event_name, contract_address)` for domain events, or `("campaign", event_name)` for lifecycle events.
+- Event schemas are declared as Rust structs with `#[contractevent]`.
+- Fixed prefix topics are `["campaign", event_name]` for lifecycle events, or
+  `[event_name]` followed by an explicit `#[topic]` field for domain events
+  (for example the contract address).
+- Topic names are `snake_case` for campaign events; the legacy core contract
+  retains its historical `PascalCase` topic names.
 - All amounts are in base units (stroops for XLM, smallest unit for other assets).
 - All timestamps are UNIX seconds from the Soroban ledger (`env.ledger().timestamp()`).

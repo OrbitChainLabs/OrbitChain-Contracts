@@ -7,12 +7,8 @@
 //! remaining behavior is gradually migrated into the canonical contract.
 
 #![no_std]
-// `Events::publish` and the bare `env.register_contract` test helper are
-// marked deprecated in soroban-sdk 26.x in favour of `#[contractevent]` and
-// `env.register`. Migrating every call site here is tracked as a follow-up
-// issue; suppressing the warning keeps CI clean without changing the
-// published event topics or test behaviour.
-#![allow(deprecated)]
+pub mod events;
+
 use soroban_sdk::{
     contract, contracterror, contractimpl, contracttype, symbol_short, vec, Address, Env, String,
     Symbol, Vec,
@@ -99,17 +95,6 @@ fn total_donations_key() -> Symbol {
 /// Issue #145 – global withdrawal-request counter key (counts every successful `withdraw` call)
 fn total_withdrawals_key() -> Symbol {
     symbol_short!("totalwd")
-}
-
-// ── Events ───────────────────────────────────────────────────────────────────
-
-#[contracttype]
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub enum Event {
-    CampaignCreated = 1,
-    DonationReceived = 2,
-    WithdrawalRequested = 3,
-    WithdrawalApproved = 4,
 }
 
 // ── Withdrawal types ─────────────────────────────────────────────────────────
@@ -283,8 +268,7 @@ impl OrbitChainContract {
             .set(&symbol_short!("count"), &count);
 
         // Emit CampaignCreated event
-        env.events()
-            .publish((Symbol::new(&env, "CampaignCreated"), creator), count);
+        events::CampaignCreated { creator, count }.publish(&env);
 
         count
     }
@@ -385,10 +369,14 @@ impl OrbitChainContract {
         }
 
         // Emit DonationReceived event
-        env.events().publish(
-            (Symbol::new(&env, "DonationReceived"), donor, campaign_id),
-            (amount, asset, memo),
-        );
+        events::DonationReceived {
+            donor,
+            campaign_id,
+            amount,
+            asset,
+            memo,
+        }
+        .publish(&env);
 
         // Issue #142 – increment global transaction counter
         let tx_count: u64 = env.storage().instance().get(&total_tx_key()).unwrap_or(0);
@@ -566,14 +554,13 @@ impl OrbitChainContract {
             .instance()
             .set(&total_withdrawals_key(), &(withdrawal_count + 1));
 
-        env.events().publish(
-            (
-                Symbol::new(&env, "WithdrawalRequested"),
-                creator,
-                campaign_id,
-            ),
-            (recipient, amount),
-        );
+        events::WithdrawalRequested {
+            creator,
+            campaign_id,
+            recipient,
+            amount,
+        }
+        .publish(&env);
     }
 
     /// Issue #131 – admin approves a pending withdrawal request.
@@ -618,10 +605,12 @@ impl OrbitChainContract {
             .persistent()
             .set(&pending_withdrawal_key(campaign_id), &request);
 
-        env.events().publish(
-            (Symbol::new(&env, "WithdrawalApproved"), admin, campaign_id),
-            request.amount,
-        );
+        events::WithdrawalApproved {
+            admin,
+            campaign_id,
+            amount: request.amount,
+        }
+        .publish(&env);
 
         request
     }
@@ -657,14 +646,12 @@ impl OrbitChainContract {
             .persistent()
             .set(&pending_withdrawal_key(campaign_id), &request);
 
-        env.events().publish(
-            (
-                Symbol::new(&env, "TransactionSubmitted"),
-                admin,
-                campaign_id,
-            ),
-            request.amount,
-        );
+        events::TransactionSubmitted {
+            admin,
+            campaign_id,
+            amount: request.amount,
+        }
+        .publish(&env);
 
         request
     }

@@ -1,4 +1,4 @@
-use crate::event;
+use crate::events;
 use crate::storage::{
     acquire_lock, get_campaign, get_milestone, is_frozen, release_lock, set_milestone,
     storage_increment_release_count,
@@ -108,7 +108,7 @@ pub fn release_milestone(env: &Env, milestone_index: u32, recipient: Address) {
                 &transfer_amount,
             );
 
-            event::milestone_released(
+            events::milestone_released(
                 env,
                 milestone_index,
                 transfer_amount,
