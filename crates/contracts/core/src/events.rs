@@ -49,21 +49,61 @@ pub struct TransactionSubmitted {
 }
 
 pub fn campaign_created(env: &Env, creator: Address, campaign_id: u64) {
-    CampaignCreated { creator, campaign_id }.publish(env);
+    CampaignCreated {
+        creator,
+        campaign_id,
+    }
+    .publish(env);
 }
 
-pub fn donation_received(env: &Env, donor: Address, campaign_id: u64, amount: i128, asset: Symbol, memo: String) {
-    DonationReceived { donor, campaign_id, amount, asset, memo }.publish(env);
+pub fn donation_received(
+    env: &Env,
+    donor: Address,
+    campaign_id: u64,
+    amount: i128,
+    asset: Symbol,
+    memo: String,
+) {
+    DonationReceived {
+        donor,
+        campaign_id,
+        amount,
+        asset,
+        memo,
+    }
+    .publish(env);
 }
 
-pub fn withdrawal_requested(env: &Env, creator: Address, campaign_id: u64, recipient: Address, amount: i128) {
-    WithdrawalRequested { creator, campaign_id, recipient, amount }.publish(env);
+pub fn withdrawal_requested(
+    env: &Env,
+    creator: Address,
+    campaign_id: u64,
+    recipient: Address,
+    amount: i128,
+) {
+    WithdrawalRequested {
+        creator,
+        campaign_id,
+        recipient,
+        amount,
+    }
+    .publish(env);
 }
 
 pub fn withdrawal_approved(env: &Env, admin: Address, campaign_id: u64, amount: i128) {
-    WithdrawalApproved { admin, campaign_id, amount }.publish(env);
+    WithdrawalApproved {
+        admin,
+        campaign_id,
+        amount,
+    }
+    .publish(env);
 }
 
 pub fn transaction_submitted(env: &Env, admin: Address, campaign_id: u64, amount: i128) {
-    TransactionSubmitted { admin, campaign_id, amount }.publish(env);
+    TransactionSubmitted {
+        admin,
+        campaign_id,
+        amount,
+    }
+    .publish(env);
 }

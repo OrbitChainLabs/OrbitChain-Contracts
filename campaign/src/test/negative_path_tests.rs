@@ -1135,4 +1135,3 @@ fn test_extend_deadline_not_frozen_succeeds() {
         assert_eq!(campaign.end_time, new_end);
     });
 }
-

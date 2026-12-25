@@ -463,4 +463,3 @@ fn test_frozen_contract_release_panics() {
         crate::release_milestone::release_milestone(&env, 0, recipient);
     });
 }
-

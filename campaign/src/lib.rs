@@ -44,9 +44,8 @@ use storage::{
 };
 
 use types::{
-    AssetInfo, CampaignData, CampaignReport, CampaignStatus,
-    CampaignStatusResponse, DashboardMetrics, DonorRecord, Error, MilestoneData, PlatformSummary,
-    StellarAsset,
+    AssetInfo, CampaignData, CampaignReport, CampaignStatus, CampaignStatusResponse,
+    DashboardMetrics, DonorRecord, Error, MilestoneData, PlatformSummary, StellarAsset,
 };
 
 use reports::{active_campaign_count, build_campaign_report, calculate_refund_amount};
@@ -757,4 +756,3 @@ mod test {
         env.as_contract(&contract_id, f)
     }
 }
-

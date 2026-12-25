@@ -1143,4 +1143,3 @@ mod tests {
         assert_eq!(metrics.total_transactions, 0);
     }
 }
-
